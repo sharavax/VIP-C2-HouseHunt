@@ -63,6 +63,18 @@ const bookingSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    documentName: {
+      type: String,
+      default: "",
+    },
+    signedAgreement: {
+      type: Boolean,
+      default: false,
+    },
+    signatureName: {
+      type: String,
+      default: "",
+    },
     approvedAt: {
       type: Date,
     },

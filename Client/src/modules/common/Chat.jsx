@@ -38,8 +38,13 @@ export default function Chat() {
           setActiveUser(existingThread.user);
         } else {
           // Fetch user info since we don't have an existing thread
-          const userRes = await api.get(`/users/me`).catch(() => null); // Fallback or direct fetch
-          // Let's check user info. Since there's no public user lookup, we'll try to populate from message payload
+          api.get(`/users/profile/${targetUserId}`)
+            .then(res => {
+              if (res.data?.success) {
+                setActiveUser(res.data.user);
+              }
+            })
+            .catch(() => null);
         }
       }
     } catch (err) {
@@ -220,6 +225,11 @@ export default function Chat() {
                         alignItems: isMe ? 'flex-end' : 'flex-start'
                       }}
                     >
+                      {msg.property?.title && (
+                        <span style={{ fontSize: '11px', color: 'var(--muted)', marginBottom: '3px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                          🏠 Regarding: {msg.property.title}
+                        </span>
+                      )}
                       <div
                         style={{
                           background: isMe ? 'var(--green)' : 'var(--surface-2)',

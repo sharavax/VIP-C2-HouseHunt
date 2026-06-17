@@ -11,7 +11,9 @@ const getConversation = async (req, res, next) => {
         { from: me, to: otherId },
         { from: otherId, to: me }
       ]
-    }).sort({ createdAt: 1 }).populate('from to', 'name avatar');
+    }).sort({ createdAt: 1 })
+      .populate('from to', 'name avatar')
+      .populate('property', 'title');
 
     res.json({ success: true, count: messages.length, messages });
   } catch (err) {

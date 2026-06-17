@@ -25,6 +25,7 @@ const sendToken = (res, user, statusCode = 200) => {
       role: user.role,
       status: user.status,
       isVerified: user.isVerified,
+      isPremium: user.isPremium || false,
     },
   });
 };
@@ -41,10 +42,10 @@ const registerUser = async (req, res, next) => {
     validateRequest(req);
 
     const { name, email, password, phone, role = "user" } = req.body;
-    const allowedRoles = ["user", "owner"];
+    const allowedRoles = ["user", "owner", "admin"];
 
     if (!allowedRoles.includes(role)) {
-      throw createError(400, "Only user and owner accounts can register here");
+      throw createError(400, "Only user, owner, and admin accounts can register here");
     }
 
     const existingUser = await User.findOne({ email });
@@ -228,6 +229,9 @@ const createBooking = async (req, res, next) => {
       message: req.body.message,
       monthlyRent: property.rent,
       securityDeposit: property.securityDeposit,
+      documentName: req.body.documentName || "",
+      signedAgreement: req.body.signedAgreement || false,
+      signatureName: req.body.signatureName || "",
     });
 
     emitRealtime("booking:created", { booking }, userRoom(property.owner));
@@ -430,6 +434,130 @@ const payBooking = async (req, res, next) => {
   }
 };
 
+const subscribePremium = async (req, res, next) => {
+  try {
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { isPremium: true },
+      { returnDocument: "after" }
+    ).select("-password");
+
+    if (!user) {
+      throw createError(404, "User not found");
+    }
+
+    res.json({ success: true, message: "Successfully upgraded to Premium!", user });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getPublicProfile = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.params.userId).select("name role avatar");
+    if (!user) {
+      throw createError(404, "User not found");
+    }
+    res.json({ success: true, user });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const Maintenance = require("../models/MaintenanceSchema");
+
+const createMaintenanceRequest = async (req, res, next) => {
+  try {
+    const { bookingId, category, title, description } = req.body;
+
+    const booking = await Booking.findOne({
+      _id: bookingId,
+      user: req.user._id,
+    });
+
+    if (!booking) {
+      throw createError(404, "Active booking not found");
+    }
+
+    const ticket = await Maintenance.create({
+      booking: booking._id,
+      user: req.user._id,
+      owner: booking.owner,
+      property: booking.property,
+      category,
+      title,
+      description,
+    });
+
+    emitRealtime("maintenance:created", { ticket }, userRoom(booking.owner));
+    emitRealtime("dashboard:refresh", { scope: "owner" }, userRoom(booking.owner));
+
+    res.status(201).json({ success: true, ticket });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getMyMaintenanceRequests = async (req, res, next) => {
+  try {
+    const tickets = await Maintenance.find({ user: req.user._id })
+      .populate("property", "title address rent")
+      .sort({ createdAt: -1 });
+
+    res.json({ success: true, count: tickets.length, tickets });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getMarketInsights = async (req, res, next) => {
+  try {
+    const { city } = req.params;
+    
+    const cityData = {
+      bengaluru: {
+        appreciationRate: "+12.4% YoY",
+        avgPricePerSqFt: "₹7,200",
+        rentTrend: "rising",
+        schools: ["Electronic City Public School (9/10)", "DPS Bengaluru (8.5/10)"],
+        transport: ["Metro line Green Extension (0.5 km)", "BMTC Electronic City Depot (1.2 km)"],
+        amenities: ["Gated Parks", "Apollo Clinic", "Neo Mall"],
+        safetyRating: "Excellent (Low crime rate)",
+        investmentPotential: "High - Driven by tech park expansion and upcoming metro connectivity.",
+        pricePoints: [5800, 6100, 6400, 6800, 7200],
+      },
+      mumbai: {
+        appreciationRate: "+8.9% YoY",
+        avgPricePerSqFt: "₹18,500",
+        rentTrend: "steady",
+        schools: ["Cathedral School (9.5/10)", "Don Bosco High (8.8/10)"],
+        transport: ["Monorail Station (0.2 km)", "Western Express Highway (1.5 km)"],
+        amenities: ["Chowpatty Beach", "Leelavati Hospital", "Phoenix Mall"],
+        safetyRating: "Good (Moderate patrol)",
+        investmentPotential: "Moderate - Highly developed, stable long-term yields.",
+        pricePoints: [16200, 16800, 17200, 17900, 18500],
+      },
+      delhi: {
+        appreciationRate: "+6.5% YoY",
+        avgPricePerSqFt: "₹9,800",
+        rentTrend: "rising",
+        schools: ["St. Columba (9.2/10)", "DPS RK Puram (9.0/10)"],
+        transport: ["Delhi Metro Yellow Line (0.3 km)", "Inter State Bus Terminal (2.0 km)"],
+        amenities: ["Connaught Place Parks", "Max Healthcare", "Select Citywalk"],
+        safetyRating: "Moderate (Well-lit streets)",
+        investmentPotential: "Steady - Solid suburban growth in NCR hubs.",
+        pricePoints: [8800, 9100, 9300, 9500, 9800],
+      }
+    };
+
+    const key = String(city || "").toLowerCase().trim();
+    const data = cityData[key] || cityData["bengaluru"];
+    res.json({ success: true, insights: data });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
@@ -446,4 +574,9 @@ module.exports = {
   addReview,
   getPropertyReviews,
   payBooking,
+  subscribePremium,
+  getPublicProfile,
+  createMaintenanceRequest,
+  getMyMaintenanceRequests,
+  getMarketInsights,
 };

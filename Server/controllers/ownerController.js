@@ -252,6 +252,49 @@ const updateBookingStatus = async (req, res, next) => {
   }
 };
 
+const Maintenance = require("../models/MaintenanceSchema");
+
+const getOwnerMaintenanceRequests = async (req, res, next) => {
+  try {
+    const tickets = await Maintenance.find({ owner: req.user._id })
+      .populate("user", "name email phone")
+      .populate("property", "title address rent")
+      .sort({ createdAt: -1 });
+
+    res.json({ success: true, count: tickets.length, tickets });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const dispatchTechnician = async (req, res, next) => {
+  try {
+    const { technicianName, technicianPhone, scheduledDate } = req.body;
+
+    const ticket = await Maintenance.findOneAndUpdate(
+      { _id: req.params.ticketId, owner: req.user._id },
+      {
+        status: "assigned",
+        technicianName,
+        technicianPhone,
+        scheduledDate: new Date(scheduledDate),
+      },
+      { returnDocument: "after", runValidators: true }
+    );
+
+    if (!ticket) {
+      throw createError(404, "Maintenance ticket not found");
+    }
+
+    emitRealtime("maintenance:updated", { ticket }, userRoom(ticket.user));
+    emitRealtime("dashboard:refresh", { scope: "renter" }, userRoom(ticket.user));
+
+    res.json({ success: true, ticket });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getDashboard,
   addProperty,
@@ -261,4 +304,6 @@ module.exports = {
   deleteProperty,
   getOwnerBookings,
   updateBookingStatus,
+  getOwnerMaintenanceRequests,
+  dispatchTechnician,
 };

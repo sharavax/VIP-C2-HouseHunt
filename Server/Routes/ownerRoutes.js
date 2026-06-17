@@ -9,6 +9,8 @@ const {
   deleteProperty,
   getOwnerBookings,
   updateBookingStatus,
+  getOwnerMaintenanceRequests,
+  dispatchTechnician,
 } = require("../controllers/ownerController");
 const { protect, authorize } = require("../middlewares/authMiddleware");
 const upload = require("../middlewares/uploadMiddleware");
@@ -56,5 +58,9 @@ router.delete("/properties/:id", deleteProperty);
 
 router.get("/bookings", getOwnerBookings);
 router.patch("/bookings/:bookingId/status", updateBookingStatus);
+
+// Maintenance Requests
+router.get("/maintenance", getOwnerMaintenanceRequests);
+router.patch("/maintenance/:ticketId/dispatch", dispatchTechnician);
 
 module.exports = router;

@@ -43,6 +43,12 @@ export function AuthProvider({ children }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextSession));
   }, [session]);
 
+  const subscribe = useCallback(async () => {
+    const { data } = await api.post('/users/me/subscribe');
+    updateSessionUser(data.user);
+    return data.user;
+  }, [updateSessionUser]);
+
   const logout = useCallback(() => {
     setSession(null);
     localStorage.removeItem(STORAGE_KEY);
@@ -57,8 +63,9 @@ export function AuthProvider({ children }) {
       register,
       logout,
       updateSessionUser,
+      subscribe,
     }),
-    [session, login, register, logout, updateSessionUser]
+    [session, login, register, logout, updateSessionUser, subscribe]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

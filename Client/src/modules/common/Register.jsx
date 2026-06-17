@@ -6,6 +6,7 @@ import { getApiError } from '../../services/api';
 import { useToast } from './Toast';
 
 const homeByRole = {
+  admin: '/admin',
   owner: '/owner',
   user: '/renter',
 };
@@ -66,6 +67,7 @@ export default function Register() {
         <div className="segmented">
           <button type="button" className={form.role === 'user' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'user' })}>Renter</button>
           <button type="button" className={form.role === 'owner' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'owner' })}>Owner</button>
+          <button type="button" className={form.role === 'admin' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'admin' })}>Admin</button>
         </div>
 
         <button type="submit" className="button primary full" disabled={submitting}>

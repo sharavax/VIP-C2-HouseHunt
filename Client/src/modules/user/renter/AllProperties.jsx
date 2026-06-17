@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Filter, Search } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Filter, Search, Map, List, Lock, Sparkles } from 'lucide-react';
 import api, { getApiError } from '../../../services/api';
 import AllPropertiesCards from '../AllPropertiesCards';
 import { useToast } from '../../common/Toast';
@@ -9,9 +10,11 @@ import { useSocket } from '../../../context/SocketContext';
 export default function AllProperties() {
   const { user } = useAuth();
   const { pushToast } = useToast();
+  const navigate = useNavigate();
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [mapSplit, setMapSplit] = useState(false);
   const [filters, setFilters] = useState({
     city: new URLSearchParams(window.location.search).get('city') || '',
     propertyType: '',
@@ -63,6 +66,51 @@ export default function AllProperties() {
     };
   }, [socket, fetchProperties]);
 
+  useEffect(() => {
+    if (!window.L || !mapSplit) return;
+    const container = document.getElementById('marketplace-map');
+    if (!container) return;
+
+    // Find first property with coordinates to center the map
+    const defaultCenter = [12.9716, 77.5946]; // Bengaluru
+    let center = defaultCenter;
+    const validProps = properties.filter(p => p.address?.location?.coordinates?.length === 2);
+    if (validProps.length > 0) {
+      const [lng, lat] = validProps[0].address.location.coordinates;
+      center = [lat, lng];
+    }
+
+    const map = window.L.map('marketplace-map').setView(center, 12);
+
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    const markersGroup = [];
+    validProps.forEach(property => {
+      const [lng, lat] = property.address.location.coordinates;
+      const marker = window.L.marker([lat, lng]).addTo(map);
+      const popupHtml = `
+        <div style="font-family: inherit; font-size: 13px; padding: 4px; min-width: 150px;">
+          <strong style="display:block; margin-bottom: 2px;">${property.title}</strong>
+          <span style="color: var(--green); font-weight: bold; display:block; margin-bottom: 6px;">Rs. ${Number(property.rent).toLocaleString('en-IN')}/month</span>
+          <a href="/properties/${property._id}" style="color: var(--blue); font-weight: 800; text-decoration: none; font-size: 11px;">View Property &rarr;</a>
+        </div>
+      `;
+      marker.bindPopup(popupHtml);
+      markersGroup.push(marker);
+    });
+
+    if (markersGroup.length > 1) {
+      const group = new window.L.featureGroup(markersGroup);
+      map.fitBounds(group.getBounds().pad(0.1));
+    }
+
+    return () => {
+      map.remove();
+    };
+  }, [mapSplit, properties]);
+
   const handleSubmit = (event) => {
     event.preventDefault();
     fetchProperties();
@@ -88,6 +136,26 @@ export default function AllProperties() {
         <div>
           <span className="eyebrow"><Filter size={15} /> Rental marketplace</span>
           <h1>Available properties</h1>
+        </div>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`button ${!mapSplit ? 'primary' : 'ghost'}`}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+            onClick={() => setMapSplit(false)}
+          >
+            <List size={16} />
+            List View
+          </button>
+          <button
+            type="button"
+            className={`button ${mapSplit ? 'primary' : 'ghost'}`}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+            onClick={() => setMapSplit(true)}
+          >
+            <Map size={16} />
+            Map Split View
+          </button>
         </div>
       </section>
 
@@ -181,18 +249,41 @@ export default function AllProperties() {
         )}
       </form>
 
-      {loading ? (
-        <div className="loading-grid">
-          {Array.from({ length: 6 }).map((_, index) => <div className="skeleton-card" key={index} />)}
-        </div>
-      ) : properties.length ? (
-        <div className="property-grid">
-          {properties.map((property) => (
-            <AllPropertiesCards key={property._id} property={property} onFavorite={user?.role === 'user' ? handleFavorite : undefined} />
-          ))}
+      {mapSplit ? (
+        <div className="split-view-container">
+          <div className="left-column">
+            {loading ? (
+              <div className="loading-grid">
+                {Array.from({ length: 4 }).map((_, index) => <div className="skeleton-card" key={index} />)}
+              </div>
+            ) : properties.length ? (
+              <div className="property-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
+                {properties.map((property) => (
+                  <AllPropertiesCards key={property._id} property={property} onFavorite={user?.role === 'user' ? handleFavorite : undefined} />
+                ))}
+              </div>
+            ) : (
+              <div className="empty-state">No matching properties found.</div>
+            )}
+          </div>
+          <div className="right-column" style={{ position: 'sticky', top: '90px', height: 'calc(100vh - 220px)', minHeight: '450px' }}>
+            <div id="marketplace-map" style={{ height: '100%', width: '100%', borderRadius: '8px', border: '1px solid var(--line)', zIndex: 1 }}></div>
+          </div>
         </div>
       ) : (
-        <div className="empty-state">No matching properties found.</div>
+        loading ? (
+          <div className="loading-grid">
+            {Array.from({ length: 6 }).map((_, index) => <div className="skeleton-card" key={index} />)}
+          </div>
+        ) : properties.length ? (
+          <div className="property-grid">
+            {properties.map((property) => (
+              <AllPropertiesCards key={property._id} property={property} onFavorite={user?.role === 'user' ? handleFavorite : undefined} />
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state">No matching properties found.</div>
+        )
       )}
     </div>
   );

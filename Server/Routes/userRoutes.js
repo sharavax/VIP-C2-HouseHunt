@@ -16,6 +16,11 @@ const {
   addReview,
   getPropertyReviews,
   payBooking,
+  subscribePremium,
+  getPublicProfile,
+  createMaintenanceRequest,
+  getMyMaintenanceRequests,
+  getMarketInsights,
 } = require("../controllers/userController");
 const { protect, authorize } = require("../middlewares/authMiddleware");
 
@@ -27,7 +32,7 @@ router.post(
     body("name").trim().isLength({ min: 2 }).withMessage("Name must be at least 2 characters"),
     body("email").isEmail().withMessage("A valid email is required").normalizeEmail(),
     body("password").isLength({ min: 6 }).withMessage("Password must be at least 6 characters"),
-    body("role").optional().isIn(["user", "owner"]).withMessage("Role must be user or owner"),
+    body("role").optional().isIn(["user", "owner", "admin"]).withMessage("Role must be user, owner, or admin"),
   ],
   registerUser
 );
@@ -46,6 +51,8 @@ router.get("/properties/:id", getPropertyById);
 
 router.get("/me", protect, getProfile);
 router.put("/me", protect, updateProfile);
+router.post("/me/subscribe", protect, subscribePremium);
+router.get("/profile/:userId", protect, getPublicProfile);
 
 // Favorites
 router.post("/favorites/:propertyId", protect, authorize("user"), addFavorite);
@@ -90,5 +97,12 @@ router.post(
 router.get("/bookings/my", protect, authorize("user"), getMyBookings);
 router.patch("/bookings/:bookingId/cancel", protect, authorize("user"), cancelMyBooking);
 router.post("/bookings/:bookingId/pay", protect, authorize("user"), payBooking);
+
+// Maintenance Requests
+router.post("/maintenance", protect, authorize("user"), createMaintenanceRequest);
+router.get("/maintenance/my", protect, authorize("user"), getMyMaintenanceRequests);
+
+// Market Insights
+router.get("/market-insights/:city", protect, getMarketInsights);
 
 module.exports = router;
