@@ -21,6 +21,7 @@ export default function Register() {
     phone: '',
     password: '',
     role: 'user',
+    adminSecret: '',
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -69,6 +70,19 @@ export default function Register() {
           <button type="button" className={form.role === 'owner' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'owner' })}>Owner</button>
           <button type="button" className={form.role === 'admin' ? 'active' : ''} onClick={() => setForm({ ...form, role: 'admin' })}>Admin</button>
         </div>
+
+        {form.role === 'admin' && (
+          <label style={{ display: 'block', margin: '0 0 16px' }}>
+            Admin Security Passcode
+            <input
+              type="password"
+              value={form.adminSecret}
+              onChange={(event) => setForm({ ...form, adminSecret: event.target.value })}
+              placeholder="Enter passcode to verify admin role"
+              required
+            />
+          </label>
+        )}
 
         <button type="submit" className="button primary full" disabled={submitting}>
           <UserPlus size={17} />

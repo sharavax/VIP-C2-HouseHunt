@@ -41,11 +41,18 @@ const registerUser = async (req, res, next) => {
   try {
     validateRequest(req);
 
-    const { name, email, password, phone, role = "user" } = req.body;
+    const { name, email, password, phone, role = "user", adminSecret } = req.body;
     const allowedRoles = ["user", "owner", "admin"];
 
     if (!allowedRoles.includes(role)) {
       throw createError(400, "Only user, owner, and admin accounts can register here");
+    }
+
+    if (role === "admin") {
+      const secret = process.env.ADMIN_REGISTRATION_SECRET || "HouseHuntAdmin2026!";
+      if (adminSecret !== secret) {
+        throw createError(403, "Invalid admin registration security passcode");
+      }
     }
 
     const existingUser = await User.findOne({ email });
