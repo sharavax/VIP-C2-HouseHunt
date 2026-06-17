@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarCheck, Heart, Home, Search, CreditCard, Sparkles, AlertCircle, Wrench, Settings, Hammer, Calendar } from 'lucide-react';
+import { CalendarCheck, Heart, Home, Search, CreditCard, Sparkles, AlertCircle, Wrench, Settings, Hammer, Calendar, PlusCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api, { getApiError } from '../../../services/api';
 import { useToast } from '../../common/Toast';
@@ -154,6 +154,7 @@ export default function RenterHome() {
   };
 
   const activeStays = bookings.filter(b => b.status === 'completed' || b.paymentStatus === 'paid');
+  const maintenanceStays = bookings.filter(b => b.status !== 'cancelled');
 
   return (
     <div className="page-stack">
@@ -368,16 +369,14 @@ export default function RenterHome() {
               <h2 style={{ margin: 0 }}>Post-Move Support Desk</h2>
               <p className="muted" style={{ fontSize: '13px', margin: '4px 0 0' }}>Report household plumbing, electrical, or utility issues directly to your landlord.</p>
             </div>
-            {activeStays.length > 0 && (
-              <button
-                type="button"
-                className="button primary"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                onClick={() => setShowNewTicketModal(true)}
-              >
-                <PlusCircle size={15} /> Raise Issue
-              </button>
-            )}
+            <button
+              type="button"
+              className="button primary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              onClick={() => setShowNewTicketModal(true)}
+            >
+              <PlusCircle size={15} /> Raise Issue
+            </button>
           </div>
 
           {loadingTickets ? (
@@ -426,7 +425,7 @@ export default function RenterHome() {
             <div className="empty-state" style={{ padding: '60px 16px' }}>
               <Wrench size={40} style={{ opacity: 0.3, margin: '0 auto 12px', display: 'block' }} />
               <h3>No maintenance requests filed.</h3>
-              {activeStays.length === 0 && <p className="muted">You must have an approved, paid stay to raise maintenance support requests.</p>}
+              {maintenanceStays.length === 0 && <p className="muted">You must have an active booking to raise maintenance support requests.</p>}
             </div>
           )}
         </div>
@@ -494,16 +493,22 @@ export default function RenterHome() {
             
             <label>
               Select Stay
-              <select
-                value={newTicket.bookingId}
-                onChange={e => setNewTicket({ ...newTicket, bookingId: e.target.value })}
-                required
-              >
-                <option value="">-- Choose property --</option>
-                {activeStays.map(s => (
-                  <option key={s._id} value={s._id}>{s.property?.title}</option>
-                ))}
-              </select>
+              {maintenanceStays.length > 0 ? (
+                <select
+                  value={newTicket.bookingId}
+                  onChange={e => setNewTicket({ ...newTicket, bookingId: e.target.value })}
+                  required
+                >
+                  <option value="">-- Choose property --</option>
+                  {maintenanceStays.map(s => (
+                    <option key={s._id} value={s._id}>{s.property?.title}</option>
+                  ))}
+                </select>
+              ) : (
+                <div style={{ padding: '8px', border: '1px solid var(--amber)', borderRadius: '4px', background: 'var(--amber-soft)', color: 'var(--amber)', fontSize: '12.5px', marginTop: '4px' }}>
+                  ⚠️ You must have at least one booking request to raise a maintenance ticket.
+                </div>
+              )}
             </label>
 
             <label>
