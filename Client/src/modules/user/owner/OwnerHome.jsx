@@ -308,6 +308,7 @@ export default function OwnerHome() {
   const [stats, setStats]   = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('listings');
+  const [bookings, setBookings] = useState([]);
 
   // Maintenance states
   const [tickets, setTickets] = useState([]);
@@ -318,8 +319,12 @@ export default function OwnerHome() {
 
   const loadStats = useCallback(async () => {
     try {
-      const { data } = await api.get('/owner/dashboard');
-      setStats(data.stats);
+      const [statsRes, bookingsRes] = await Promise.all([
+        api.get('/owner/dashboard'),
+        api.get('/owner/bookings').catch(() => ({ data: { bookings: [] } })),
+      ]);
+      setStats(statsRes.data.stats);
+      setBookings(bookingsRes.data.bookings || []);
     } catch (err) {
       pushToast(getApiError(err, 'Unable to load owner stats'), 'error');
     } finally {
@@ -354,13 +359,27 @@ export default function OwnerHome() {
     };
     socket.on('maintenance:created', handleRefresh);
     socket.on('maintenance:updated', handleRefresh);
+    socket.on('booking:created', handleRefresh);
+    socket.on('booking:updated', handleRefresh);
     socket.on('dashboard:refresh', handleRefresh);
     return () => {
       socket.off('maintenance:created', handleRefresh);
       socket.off('maintenance:updated', handleRefresh);
+      socket.off('booking:created', handleRefresh);
+      socket.off('booking:updated', handleRefresh);
       socket.off('dashboard:refresh', handleRefresh);
     };
   }, [socket, loadStats, fetchTickets]);
+
+  const updateBookingStatus = async (bookingId, status) => {
+    try {
+      await api.patch(`/owner/bookings/${bookingId}/status`, { status });
+      pushToast(`Booking ${status}`, 'success');
+      loadStats();
+    } catch (err) {
+      pushToast(getApiError(err, 'Unable to update booking'), 'error');
+    }
+  };
 
   const handleDispatchSubmit = async (e) => {
     e.preventDefault();
@@ -469,6 +488,85 @@ export default function OwnerHome() {
             <Link to="/owner/properties">🏘 Review your properties</Link>
             <Link to="/owner/bookings">📋 Respond to booking requests</Link>
           </section>
+
+          <section className="section-header" style={{ marginTop: '24px' }}>
+            <div>
+              <span className="eyebrow">Requests</span>
+              <h2>Recent booking requests</h2>
+            </div>
+          </section>
+
+          <div className="table-wrap" style={{ marginTop: '12px' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Property</th>
+                  <th>Renter</th>
+                  <th>Move-in</th>
+                  <th>Rent</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bookings.map((booking) => (
+                  <tr key={booking._id}>
+                    <td>
+                      <div>
+                        <strong>{booking.property?.title || 'Property'}</strong>
+                        {booking.signatureName && (
+                          <small style={{ display: 'block', color: 'var(--green)', fontWeight: 'bold' }}>
+                            ✍️ Signed: {booking.signatureName}
+                          </small>
+                        )}
+                        {booking.documentName && (
+                          <small style={{ display: 'block', color: 'var(--muted)' }}>
+                            📄 Doc: {booking.documentName}
+                          </small>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <div>
+                        <strong>{booking.user?.name}</strong>
+                        <small style={{ display: 'block', color: 'var(--muted)' }}>{booking.user?.email}</small>
+                      </div>
+                    </td>
+                    <td>{new Date(booking.moveInDate).toLocaleDateString()}</td>
+                    <td>Rs. {Number(booking.monthlyRent || 0).toLocaleString('en-IN')}</td>
+                    <td><span className={`badge ${booking.status}`}>{booking.status}</span></td>
+                    <td className="action-row">
+                      {booking.status === 'pending' ? (
+                        <>
+                          <button
+                            className="button small primary"
+                            type="button"
+                            onClick={() => updateBookingStatus(booking._id, 'approved')}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            className="button small danger"
+                            type="button"
+                            onClick={() => updateBookingStatus(booking._id, 'rejected')}
+                          >
+                            Reject
+                          </button>
+                        </>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {!bookings.length && (
+                  <tr>
+                    <td colSpan="6">No booking requests found.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
 
